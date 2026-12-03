@@ -82,12 +82,15 @@
 
 ---
 
-### 7) BGM 무작위 순회 재생
+### 7) BGM 무작위 순회 재생 및 추천/비추천(점수) 투표
 - `public/js/global.js`에서 최초 곡을 무작위로 선택하고, 다음 버튼과 곡 종료 시 아직 선택되지 않은 곡만 무작위로 재생합니다. 저장된 현재 곡이 있으면 이어 듣습니다.
 - 한 순회가 끝나면 기록을 초기화합니다. 곡이 두 개 이상이면 순회 경계에서 직전 곡이 연속 재생되지 않습니다.
 - 재생 기록은 `localStorage`의 `darkbrood_bgm_played_track_ids`에 저장되어 새로고침 후에도 유지됩니다. 수동 선택 및 업로드 후 재생한 곡도 기록에 포함됩니다.
 - 이전 버튼은 현재 페이지 세션의 실제 재생 이력을 따릅니다. 이전 곡을 다시 들어도 다음 버튼은 아직 재생하지 않은 곡을 선택합니다.
-- 검증: `node --test tests/bgm-playback.test.cjs` (무작위 선택, 순회 중복 방지, 재개, 이전 곡, 수동 선택, 추가·삭제, 빈 목록 등 8개 테스트).
+- **플레이리스트 추천/비추천 점수 투표 (`src/bgmVotes.js`, `POST /api/bgm/vote/:id`, `views/playlist.ejs`)**:
+  - 각 `bgm_tracks` 문서에 `votes: { [voterKey]: 1 | -1 }` 맵과 합산 `score`를 저장합니다. 투표자 키는 로그인 유저(`user_<id>`), 관리자(`admin`), 익명 세션(`anon_<anonId>`)으로 구분됩니다.
+  - 플레이리스트 테이블에 `점수` 항목을 표시하고 👍(추천, `+1`) / 👎(비추천·삭제 투표, `-1`) 버튼과 부호 포함 점수(`+3`, `0`, `-1`)를 노출합니다. 같은 버튼을 다시 누르면 투표가 취소되며, 반대 버튼을 누르면 전환됩니다.
+- 검증: `node --test tests/bgm-playback.test.cjs tests/bgm-voting.test.cjs` (재생 8개 + 투표 4개 테스트).
 
 ### 8) 게시글 본문 렌더링·미디어 임베드 정렬 정책
 - **링크/임베드 포매터 대상 제한 및 중복 방지 (`public/js/global.js`)**: `window.reinitPageContents(root)`는 순수 텍스트 영역(`.post-text-content`, `.comment-text`, `.chat-msg-content`, `.notice-brief-content`)만 대상으로 하며, 이미 `data-formatted="true"`이거나 `a`/`iframe`/`video`/`.media-embed-block`을 포함한 요소는 재치환하지 않습니다. PJAX 페이지 전환 시에는 `#mainContent` 범위만 재초기화하고, 사이드바 활성 메뉴 갱신도 `#navigationMenu .nav-categories a`로 제한해 심연의 메아리(`.chat-widget`) 채팅 링크가 이중 포맷되거나 `nav-inactive` 클래스를 받는 현상을 방지합니다.

@@ -1340,9 +1340,14 @@ window.toggleReplyForm = function(id) {
                 const safeArtist = rawArtist ? window.escapeHTML(rawArtist) : '-';
                 const safeUploader = window.escapeHTML(newTrack.uploaderName);
 
+                const scoreVal = Number(newTrack.score) || 0;
+                const scoreText = scoreVal > 0 ? `+${scoreVal}` : `${scoreVal}`;
+                const scoreClass = scoreVal > 0 ? 'positive' : (scoreVal < 0 ? 'negative' : 'neutral');
+                const userVoteVal = Number(newTrack.userVote) || 0;
+
                 let adminCol = '';
                 if (isAdmin) {
-                    adminCol = `<td style="padding: 10px; text-align: center;" onclick="event.stopPropagation()">
+                    adminCol = `<td style="padding: 10px 8px; text-align: center; white-space: nowrap;" onclick="event.stopPropagation()">
                         <button type="button" class="admin-del-btn" onclick="window.deleteBgmTrack('${newTrack.id}', event)">삭제</button>
                     </td>`;
                 }
@@ -1352,15 +1357,22 @@ window.toggleReplyForm = function(id) {
                 tr.dataset.id = newTrack.id;
                 tr.onclick = () => window.playBgmTrackById(newTrack.id);
                 tr.innerHTML = `
-                    <td style="padding: 10px; text-align: center;">
+                    <td style="padding: 10px 8px; text-align: center;">
                         <button type="button" class="row-play-btn" title="Play">▶</button>
                     </td>
-                    <td style="padding: 10px; font-weight: bold; color: var(--text-primary);">
+                    <td style="padding: 10px 8px; font-weight: bold; color: var(--text-primary);">
                         <span class="row-title">${safeTitle}</span>
                     </td>
-                    <td style="padding: 10px; color: var(--text-secondary);">${safeArtist}</td>
-                    <td style="padding: 10px; color: var(--text-secondary);">${safeUploader}</td>
-                    <td style="padding: 10px; font-size: 12px; color: #888;">${dateStr}</td>
+                    <td style="padding: 10px 8px; color: var(--text-secondary);">${safeArtist}</td>
+                    <td style="padding: 10px 8px; color: var(--text-secondary); white-space: nowrap;">${safeUploader}</td>
+                    <td style="padding: 10px 8px; font-size: 12px; color: #888; white-space: nowrap;">${dateStr}</td>
+                    <td class="bgm-vote-td" style="padding: 10px 8px; text-align: center;" onclick="event.stopPropagation()">
+                        <div class="bgm-vote-controls">
+                            <button type="button" class="bgm-vote-btn upvote ${userVoteVal === 1 ? 'active' : ''}" aria-pressed="${userVoteVal === 1 ? 'true' : 'false'}" title="추천" onclick="window.voteBgmTrack('${newTrack.id}', 1, event)">👍</button>
+                            <span class="bgm-score-value ${scoreClass}">${scoreText}</span>
+                            <button type="button" class="bgm-vote-btn downvote ${userVoteVal === -1 ? 'active' : ''}" aria-pressed="${userVoteVal === -1 ? 'true' : 'false'}" title="비추천 (삭제 투표)" onclick="window.voteBgmTrack('${newTrack.id}', -1, event)">👎</button>
+                        </div>
+                    </td>
                     ${adminCol}
                 `;
                 tbody.insertBefore(tr, tbody.firstChild);
@@ -1378,6 +1390,66 @@ window.toggleReplyForm = function(id) {
 
     window.addNewBgmTrack = function(singleTrack) {
         window.addNewBgmTracks([singleTrack]);
+    };
+
+    // Global hook: Vote on BGM track (+1 upvote / -1 downvote)
+    const pendingVoteTrackIds = new Set();
+    window.voteBgmTrack = async function(id, vote, event) {
+        if (event) event.stopPropagation();
+        if (!id || (vote !== 1 && vote !== -1) || pendingVoteTrackIds.has(id)) return;
+
+        pendingVoteTrackIds.add(id);
+        const row = document.querySelector(`.playlist-row[data-id="${id}"]`);
+        const buttons = row ? row.querySelectorAll('.bgm-vote-btn') : [];
+        buttons.forEach(btn => { btn.disabled = true; });
+
+        try {
+            const res = await fetch(`/api/bgm/vote/${encodeURIComponent(id)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ vote })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                alert((data && data.error) || '투표 처리에 실패했습니다.');
+                return;
+            }
+
+            const scoreVal = Number(data.score) || 0;
+            const userVoteVal = Number(data.userVote) || 0;
+
+            const track = tracks.find(t => t.id === id);
+            if (track) {
+                track.score = scoreVal;
+                track.userVote = userVoteVal;
+            }
+
+            if (row) {
+                const scoreEl = row.querySelector('.bgm-score-value');
+                const upBtn = row.querySelector('.bgm-vote-btn.upvote');
+                const downBtn = row.querySelector('.bgm-vote-btn.downvote');
+
+                if (scoreEl) {
+                    scoreEl.textContent = scoreVal > 0 ? `+${scoreVal}` : `${scoreVal}`;
+                    scoreEl.classList.remove('positive', 'negative', 'neutral');
+                    scoreEl.classList.add(scoreVal > 0 ? 'positive' : (scoreVal < 0 ? 'negative' : 'neutral'));
+                }
+                if (upBtn) {
+                    upBtn.classList.toggle('active', userVoteVal === 1);
+                    upBtn.setAttribute('aria-pressed', userVoteVal === 1 ? 'true' : 'false');
+                }
+                if (downBtn) {
+                    downBtn.classList.toggle('active', userVoteVal === -1);
+                    downBtn.setAttribute('aria-pressed', userVoteVal === -1 ? 'true' : 'false');
+                }
+            }
+        } catch (e) {
+            console.error('Vote error:', e);
+            alert('투표 중 오류가 발생했습니다.');
+        } finally {
+            pendingVoteTrackIds.delete(id);
+            buttons.forEach(btn => { btn.disabled = false; });
+        }
     };
 
     // Global hook: Admin Delete Track

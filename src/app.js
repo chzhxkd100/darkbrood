@@ -7,6 +7,7 @@ const multer = require('multer');
 const db = require('./db');
 const os = require('os');
 const { upload, uploadAudio, deleteFileFromStorage, getImageUrl, useGCS, bucket, uploadFileToGCS, processAndSaveAudio } = require('./storage');
+const { getVoterKey, getTrackVoteSummary, applyTrackVote, formatTrackScore } = require('./bgmVotes');
 
 // Helper to hash password using SHA-256
 function hashPassword(password) {
@@ -609,6 +610,7 @@ function decodeMulterFilename(filename) {
 // Playlist (BGM management page)
 app.get('/playlist', async (req, res) => {
     try {
+        const voterKey = getVoterKey(req.session);
         const snap = await db.collection('bgm_tracks').get();
         const tracks = snap.docs.map(doc => {
             const data = doc.data();
@@ -616,19 +618,22 @@ app.get('/playlist', async (req, res) => {
             const fixedOriginal = decodeMulterFilename(data.originalName || '');
             const rawArtist = (data.artist || '').trim();
             const cleanArtist = (rawArtist === '익명') ? '' : rawArtist;
+            const { score, userVote } = getTrackVoteSummary(data, voterKey);
             return {
                 id: doc.id,
                 ...data,
                 title: fixedTitle,
                 originalName: fixedOriginal,
-                artist: cleanArtist
+                artist: cleanArtist,
+                score,
+                userVote
             };
         });
         tracks.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-        res.render('playlist', { tracks });
+        res.render('playlist', { tracks, formatTrackScore });
     } catch (err) {
         console.error('Error in GET /playlist:', err.stack || err);
-        res.render('playlist', { tracks: [] });
+        res.render('playlist', { tracks: [], formatTrackScore });
     }
 });
 
@@ -959,6 +964,7 @@ async function getChatCache() {
 // 1. Get BGM playlist
 app.get('/api/bgm/playlist', async (req, res) => {
     try {
+        const voterKey = getVoterKey(req.session);
         const snap = await db.collection('bgm_tracks').get();
         const tracks = snap.docs.map(doc => {
             const data = doc.data();
@@ -968,6 +974,7 @@ app.get('/api/bgm/playlist', async (req, res) => {
             const fixedOriginal = decodeMulterFilename(rawOriginal);
             const rawArtist = (data.artist || '').trim();
             const cleanArtist = (rawArtist === '익명') ? '' : rawArtist;
+            const { score, userVote } = getTrackVoteSummary(data, voterKey);
 
             // Self-healing: if title in database was corrupted by Multer latin1 encoding or artist was '익명', auto-update in background
             const updates = {};
@@ -986,7 +993,9 @@ app.get('/api/bgm/playlist', async (req, res) => {
                 originalName: fixedOriginal,
                 fileSize: data.fileSize || 0,
                 uploaderName: data.uploaderName || '익명',
-                createdAt: data.createdAt || 0
+                createdAt: data.createdAt || 0,
+                score,
+                userVote
             };
         });
         // Sort newest first
@@ -1049,13 +1058,16 @@ app.post('/api/bgm/upload', (req, res, next) => {
                 uploaderName,
                 uploaderId,
                 uploaderIp,
+                votes: {},
+                score: 0,
                 createdAt: now + i
             };
 
             const added = await db.collection('bgm_tracks').add(newTrack);
             addedTracks.push({
                 id: added.id,
-                ...newTrack
+                ...newTrack,
+                userVote: 0
             });
         }
 
@@ -1071,7 +1083,40 @@ app.post('/api/bgm/upload', (req, res, next) => {
     }
 });
 
-// 3. Delete BGM track (Admin only)
+// 3. Vote on a BGM track (Upvote +1 / Downvote -1, toggle if same)
+app.post('/api/bgm/vote/:id', async (req, res) => {
+    try {
+        const trackId = req.params.id;
+        const requestedVote = Number(req.body && req.body.vote);
+        if (requestedVote !== 1 && requestedVote !== -1) {
+            return res.status(400).json({ success: false, error: '올바른 투표 값이 아닙니다.' });
+        }
+
+        const docRef = db.collection('bgm_tracks').doc(trackId);
+        const snap = await docRef.get();
+        if (!snap.exists) {
+            return res.status(404).json({ success: false, error: '해당 음원을 찾을 수 없습니다.' });
+        }
+
+        const voterKey = getVoterKey(req.session);
+        const trackData = snap.data() || {};
+        const { votes, score, userVote } = applyTrackVote(trackData.votes, voterKey, requestedVote);
+
+        await docRef.update({ votes, score });
+
+        res.json({
+            success: true,
+            trackId,
+            score,
+            userVote
+        });
+    } catch (e) {
+        console.error('Error voting on BGM track:', e);
+        res.status(500).json({ success: false, error: '투표 처리 중 오류가 발생했습니다.' });
+    }
+});
+
+// 4. Delete BGM track (Admin only)
 app.post('/api/bgm/delete/:id', async (req, res) => {
     try {
         if (!req.session.isAdmin) {

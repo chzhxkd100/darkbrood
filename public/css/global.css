@@ -1349,12 +1349,23 @@ aside {
 
     /* Playlist page table responsive touch scroll */
     .playlist-table {
-        min-width: 480px;
+        min-width: 560px;
     }
 
     .playlist-table th,
     .playlist-table td {
         padding: 8px 6px;
+        font-size: 12px;
+    }
+
+    .bgm-vote-btn {
+        width: 24px;
+        height: 24px;
+        font-size: 12px;
+    }
+
+    .bgm-score-value {
+        min-width: 24px;
         font-size: 12px;
     }
 
@@ -2479,4 +2490,86 @@ aside {
     color: #ffffff;
     border-color: #ff4d4d;
     box-shadow: 0 0 6px rgba(255, 77, 77, 0.4);
+}
+
+/* Playlist Upvote / Downvote Score Controls */
+.bgm-vote-controls {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    white-space: nowrap;
+}
+
+.bgm-vote-btn {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 4px;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s ease;
+    opacity: 0.78;
+}
+
+.bgm-vote-btn:disabled {
+    opacity: 0.45;
+    cursor: wait;
+}
+
+.bgm-vote-btn.upvote:hover {
+    opacity: 1;
+    background: rgba(57, 255, 20, 0.14);
+    border-color: rgba(57, 255, 20, 0.55);
+    box-shadow: 0 0 6px rgba(57, 255, 20, 0.35);
+}
+
+.bgm-vote-btn.upvote.active {
+    opacity: 1;
+    background: rgba(57, 255, 20, 0.22);
+    border-color: #39ff14;
+    box-shadow: 0 0 8px rgba(57, 255, 20, 0.5);
+}
+
+.bgm-vote-btn.downvote:hover {
+    opacity: 1;
+    background: rgba(255, 77, 77, 0.14);
+    border-color: rgba(255, 77, 77, 0.55);
+    box-shadow: 0 0 6px rgba(255, 77, 77, 0.35);
+}
+
+.bgm-vote-btn.downvote.active {
+    opacity: 1;
+    background: rgba(255, 77, 77, 0.24);
+    border-color: #ff4d4d;
+    box-shadow: 0 0 8px rgba(255, 77, 77, 0.55);
+}
+
+.bgm-score-value {
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 12.5px;
+    font-weight: 700;
+    min-width: 24px;
+    text-align: center;
+    display: inline-block;
+}
+
+.bgm-score-value.positive {
+    color: #39ff14;
+    text-shadow: 0 0 5px rgba(57, 255, 20, 0.45);
+}
+
+.bgm-score-value.negative {
+    color: #ff5c5c;
+    text-shadow: 0 0 5px rgba(255, 77, 77, 0.45);
+}
+
+.bgm-score-value.neutral {
+    color: var(--text-secondary);
 }
