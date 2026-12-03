@@ -129,3 +129,43 @@ test('SSR templates render .post-text-content with zero leading or trailing temp
     );
     assert.ok(noticeHtml.includes('<div class="post-text-content">첫째 줄\n둘째 줄</div>'));
 });
+
+test('chat links are never double-formatted on reinitPageContents and PJAX nav updates exclude chat links', () => {
+    const win = createFormatterContext();
+    const rawUrl = 'https://reanime.to/watch/even-the-student-council-has-its-holes-6ayeba?ep=1&lang=sub';
+    const formattedOnce = win.formatLinksAndEmbeds(win.escapeHTML(rawUrl));
+
+    assert.equal(
+        formattedOnce,
+        '<a href="https://reanime.to/watch/even-the-student-council-has-its-holes-6ayeba?ep=1&amp;lang=sub" target="_blank" style="color: var(--accent-color); text-decoration: underline;">https://reanime.to/watch/even-the-student-council-has-its-holes-6ayeba?ep=1&amp;lang=sub</a>'
+    );
+
+    // Quoted URL must not swallow trailing &quot;
+    const quoted = win.formatLinksAndEmbeds(win.escapeHTML(`"${rawUrl}"`));
+    assert.ok(quoted.startsWith('&quot;<a href="https://reanime.to/'));
+    assert.ok(quoted.endsWith('</a>&quot;'));
+
+    // Even if a chat message lacks dataset.formatted, existing <a> child prevents double-formatting
+    const chatEl = {
+        innerHTML: formattedOnce,
+        dataset: {},
+        querySelector(sel) {
+            return sel.includes('a') ? {} : null;
+        }
+    };
+    const scopedWin = createFormatterContext({
+        querySelectorAll(sel) {
+            if (sel.includes('.chat-msg-content')) return [chatEl];
+            return [];
+        }
+    });
+    scopedWin.reinitPageContents();
+    assert.equal(chatEl.innerHTML, formattedOnce, 'must not corrupt already-rendered chat link');
+    assert.equal(chatEl.dataset.formatted, 'true');
+
+    // Verify source sets data-formatted="true" on chat messages and restricts PJAX nav active styling to .nav-categories
+    assert.ok(!globalJs.includes('<div class="chat-msg-content">${'), 'all dynamic chat messages must include data-formatted="true"');
+    assert.ok(globalJs.includes("document.querySelectorAll('#navigationMenu .nav-categories a')"), 'PJAX nav styling must not touch .chat-widget links');
+    assert.ok(globalJs.includes('window.reinitPageContents(mainContent)'), 'PJAX must only reinit mainContent');
+});
+

@@ -11,8 +11,8 @@ window.escapeHTML = function(str) {
 window.formatLinksAndEmbeds = function(escapedText) {
     if (!escapedText) return '';
     
-    // Regex for URLs
-    const urlRegex = /(https?:\/\/[^\s<>"']+)/g;
+    // Regex for URLs (stop before quotes/angle brackets or escaped HTML quote/bracket entities)
+    const urlRegex = /(https?:\/\/(?:(?!&(?:quot|lt|gt|#039);)[^\s<>"'])+)/g;
     
     const formatted = escapedText.replace(urlRegex, (url) => {
         // Check if it's a YouTube link
@@ -54,20 +54,26 @@ window.syncPostBodyEmbedStates = function(root = document) {
     });
 };
 
-window.reinitPageContents = function() {
+window.reinitPageContents = function(root = document) {
+    const scope = (root && typeof root.querySelectorAll === 'function') ? root : document;
+
     // Process server-rendered text-only contents (do not match wrapper containers like .diary-post-content)
-    document.querySelectorAll('.post-text-content, .comment-text, .chat-msg-content, .notice-brief-content').forEach(el => {
-        if (!el.dataset.formatted) {
-            el.innerHTML = window.formatLinksAndEmbeds(el.innerHTML);
+    scope.querySelectorAll('.post-text-content, .comment-text, .chat-msg-content, .notice-brief-content').forEach(el => {
+        if (el.dataset.formatted) return;
+        // Defense in depth: never re-run regex linkification on elements already containing generated HTML tags
+        if (typeof el.querySelector === 'function' && el.querySelector('a, iframe, video, .media-embed-block')) {
             el.dataset.formatted = 'true';
+            return;
         }
+        el.innerHTML = window.formatLinksAndEmbeds(el.innerHTML);
+        el.dataset.formatted = 'true';
     });
 
     // Stack post bodies vertically when they contain media embeds so collapsed photos don't misalign text
-    window.syncPostBodyEmbedStates(document);
+    window.syncPostBodyEmbedStates(scope);
 
     // Format dates client-side to handle local timezone correctly
-    document.querySelectorAll('.post-date, .comment-date').forEach(el => {
+    scope.querySelectorAll('.post-date, .comment-date').forEach(el => {
         const timestamp = el.getAttribute('data-timestamp');
         if (timestamp && !el.dataset.dateFormatted) {
             const date = new Date(parseInt(timestamp, 10));
@@ -227,7 +233,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                 <span class="chat-msg-author" ${authorStyle}>${authorText}</span>
                                 <span class="chat-msg-time">${dateStr}</span>
                             </div>
-                            <div class="chat-msg-content">${window.formatLinksAndEmbeds(window.escapeHTML(msg.content))}</div>
+                            <div class="chat-msg-content" data-formatted="true">${window.formatLinksAndEmbeds(window.escapeHTML(msg.content))}</div>
                         </div>
                     `;
                 }).join('');
@@ -286,7 +292,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                 <span class="chat-msg-author" ${authorStyle}>${authorText}</span>
                                 <span class="chat-msg-time">${dateStr}</span>
                             </div>
-                            <div class="chat-msg-content">${window.formatLinksAndEmbeds(window.escapeHTML(msg.content))}</div>
+                            <div class="chat-msg-content" data-formatted="true">${window.formatLinksAndEmbeds(window.escapeHTML(msg.content))}</div>
                         </div>
                     `;
                 }).join('');
@@ -1492,9 +1498,9 @@ window.toggleReplyForm = function(id) {
                 oldScript.parentNode.replaceChild(newScript, oldScript);
             });
 
-            // Update navigation menu active states
+            // Update navigation menu active states (only nav category links, never sidebar chat links)
             const currentPath = new URL(url, window.location.origin).pathname;
-            document.querySelectorAll('#navigationMenu a').forEach(navA => {
+            document.querySelectorAll('#navigationMenu .nav-categories a').forEach(navA => {
                 const navHref = navA.getAttribute('href');
                 if (navHref) {
                     const navPath = new URL(navHref, window.location.origin).pathname;
@@ -1508,9 +1514,9 @@ window.toggleReplyForm = function(id) {
                 }
             });
 
-            // Re-run content formatters
+            // Re-run content formatters only inside the newly loaded main content
             if (window.reinitPageContents) {
-                window.reinitPageContents();
+                window.reinitPageContents(mainContent);
             }
 
             // If on playlist page, sync active row highlight

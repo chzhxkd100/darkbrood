@@ -90,11 +90,11 @@
 - 검증: `node --test tests/bgm-playback.test.cjs` (무작위 선택, 순회 중복 방지, 재개, 이전 곡, 수동 선택, 추가·삭제, 빈 목록 등 8개 테스트).
 
 ### 8) 게시글 본문 렌더링·미디어 임베드 정렬 정책
-- **링크/임베드 포매터 대상 제한 (`public/js/global.js`)**: `window.reinitPageContents`는 순수 텍스트 영역(`.post-text-content`, `.comment-text`, `.chat-msg-content`, `.notice-brief-content`)만 대상으로 `window.formatLinksAndEmbeds`를 실행합니다. 이미지와 본문을 함께 감싸는 래퍼(`.diary-post-content` 등)를 포함하면 GCS `https://` 이미지 태그(`href`/`src`)가 링크 치환으로 깨지므로 절대 포함하지 않습니다.
+- **링크/임베드 포매터 대상 제한 및 중복 방지 (`public/js/global.js`)**: `window.reinitPageContents(root)`는 순수 텍스트 영역(`.post-text-content`, `.comment-text`, `.chat-msg-content`, `.notice-brief-content`)만 대상으로 하며, 이미 `data-formatted="true"`이거나 `a`/`iframe`/`video`/`.media-embed-block`을 포함한 요소는 재치환하지 않습니다. PJAX 페이지 전환 시에는 `#mainContent` 범위만 재초기화하고, 사이드바 활성 메뉴 갱신도 `#navigationMenu .nav-categories a`로 제한해 심연의 메아리(`.chat-widget`) 채팅 링크가 이중 포맷되거나 `nav-inactive` 클래스를 받는 현상을 방지합니다.
 - **본문 첫 줄 들여쓰기 방지 (`views/community.ejs`, `views/diary.ejs`, `views/notice.ejs`)**: `.post-text-content`는 `white-space: pre-wrap`을 사용하므로 EJS/동적 렌더링 시 `<div class="post-text-content"><%= post.content %></div>` 형태로 태그 내부 앞뒤 줄바꿈·공백 없이 출력합니다.
 - **사진 + 유튜브/미디어 임베드 정렬 (`public/css/global.css`, `public/js/global.js`)**: 본문에 미디어 임베드(`.media-embed-block`, `.youtube-embed`, `.embedded-image`, `.embedded-video`)가 포함된 경우 `.post-body`에 `.has-embed`(및 CSS `:has()`)가 적용되어 썸네일 축소 상태에서도 세로 스택(`flex-direction: column`)으로 정렬되며, 16:9 비율(`aspect-ratio: 16 / 9`)과 인접 줄바꿈 흡수 처리로 불필요한 빈 줄과 문단 분리 현상을 방지합니다.
 - **PJAX 글쓰기 폼 초기화**: `diary.ejs`, `community.ejs`, `notice.ejs`의 업로드/붙여넣기 초기화 스크립트는 `document.readyState`를 확인해 최초 로드와 PJAX 이동 모두에서 정상 바인딩됩니다.
-- **검증**: `node --test tests/post-rendering.test.cjs` (3개 테스트).
+- **검증**: `node --test tests/post-rendering.test.cjs` (4개 테스트).
 
 ## 4. 고유 아키텍처 특이사항 (AI 필수 참고)
 
