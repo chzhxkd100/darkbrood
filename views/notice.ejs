@@ -51,12 +51,13 @@
         }
       }
 
-      document.addEventListener('DOMContentLoaded', () => {
+      function initNoticeWriteForm() {
         const fileInput = document.getElementById('image');
         const previewContainer = document.getElementById('filePreviewContainer');
         const contentTextarea = document.getElementById('content');
         
-        if (!fileInput || !previewContainer) return;
+        if (!fileInput || !previewContainer || fileInput.dataset.bound) return;
+        fileInput.dataset.bound = 'true';
         
         function updateSinglePreview(file) {
           // Revoke old object URLs to avoid memory leaks
@@ -159,7 +160,13 @@
             }
           });
         }
-      });
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initNoticeWriteForm);
+      } else {
+        initNoticeWriteForm();
+      }
     </script>
   <% } %>
 
@@ -173,7 +180,7 @@
               <span class="post-title"><%= notice.title %></span>
               <span class="post-date" data-timestamp="<%= notice.createdAt %>"></span>
             </div>
-            <div class="post-body post-content">
+            <div class="post-body">
               <% if (notice.imageUrl) { %>
                 <div class="post-image-container">
                   <a href="<%= notice.imageUrl %>" class="lightbox-trigger" title="클릭하여 확대">
@@ -181,9 +188,7 @@
                   </a>
                 </div>
               <% } %>
-              <div class="post-text-content">
-                <%= notice.content %>
-              </div>
+              <div class="post-text-content"><%= notice.content %></div>
             </div>
             <% if (isAdmin) { %>
               <div class="post-admin-actions">

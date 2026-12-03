@@ -51,12 +51,13 @@
         }
       }
 
-      document.addEventListener('DOMContentLoaded', () => {
+      function initDiaryWriteForm() {
         const fileInput = document.getElementById('image');
         const previewContainer = document.getElementById('filePreviewContainer');
         const contentTextarea = document.getElementById('content');
         
-        if (!fileInput || !previewContainer) return;
+        if (!fileInput || !previewContainer || fileInput.dataset.bound) return;
+        fileInput.dataset.bound = 'true';
         
         function updateSinglePreview(file) {
           // Revoke old object URLs to avoid memory leaks
@@ -164,7 +165,13 @@
             }
           });
         }
-      });
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initDiaryWriteForm);
+      } else {
+        initDiaryWriteForm();
+      }
     </script>
   <% } else { %>
     <div class="glass-borders" style="margin-bottom: 20px;">
@@ -252,9 +259,7 @@
                   </a>
                 </div>
               <% } %>
-              <div class="post-text-content">
-                <%= post.content %>
-              </div>
+              <div class="post-text-content"><%= post.content %></div>
             </div>
             
             <% 
@@ -362,9 +367,7 @@
           </div>
           <div class="post-body diary-post-content" style="margin-top: 10px;">
             ${imageHTML}
-            <div class="post-text-content">
-              ${window.formatLinksAndEmbeds(window.escapeHTML(post.content))}
-            </div>
+            <div class="post-text-content" data-formatted="true">${window.formatLinksAndEmbeds(window.escapeHTML(post.content))}</div>
           </div>
           ${deleteFormHTML}
           

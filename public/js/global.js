@@ -12,42 +12,59 @@ window.formatLinksAndEmbeds = function(escapedText) {
     if (!escapedText) return '';
     
     // Regex for URLs
-    const urlRegex = /(https?:\/\/[^\s<]+)/g;
+    const urlRegex = /(https?:\/\/[^\s<>"']+)/g;
     
-    return escapedText.replace(urlRegex, (url) => {
+    const formatted = escapedText.replace(urlRegex, (url) => {
         // Check if it's a YouTube link
         const ytMatch = url.match(/^(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/i);
         
         if (ytMatch && ytMatch[1]) {
             const videoId = ytMatch[1];
-            return `<div class="youtube-embed" style="position: relative; padding-bottom: 56.25%; height: 0; margin: 10px 0; border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden; max-width: 500px;"><iframe src="https://www.youtube.com/embed/${videoId}" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;" frameborder="0" allowfullscreen></iframe></div><a href="${url}" target="_blank" style="color: var(--accent-color); text-decoration: underline; font-size: 11px;">[YouTube 링크]</a>`;
+            return `<div class="media-embed-block youtube-embed-wrapper"><div class="youtube-embed"><iframe src="https://www.youtube.com/embed/${videoId}" frameborder="0" allowfullscreen></iframe></div><a href="${url}" target="_blank" class="media-embed-link">[YouTube 링크]</a></div>`;
         }
         
         // Check if it's an image link
         const isImage = /\.(jpeg|jpg|gif|png|webp|bmp)(?:\?.*)?$/i.test(url);
         if (isImage) {
-            return `<div class="embedded-image" style="margin: 10px 0;"><a href="${url}" class="lightbox-trigger" title="클릭하여 확대"><img src="${url}" style="max-width: 100%; max-height: 300px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.1);" alt="Embedded Image" /></a></div><a href="${url}" target="_blank" style="color: var(--accent-color); text-decoration: underline; font-size: 11px;">[이미지 링크]</a>`;
+            return `<div class="media-embed-block embedded-image-wrapper"><div class="embedded-image"><a href="${url}" class="lightbox-trigger" title="클릭하여 확대"><img src="${url}" alt="Embedded Image" /></a></div><a href="${url}" target="_blank" class="media-embed-link">[이미지 링크]</a></div>`;
         }
 
         // Check if it's a video link (mp4, webm)
         const isVideo = /\.(mp4|webm|ogg)(?:\?.*)?$/i.test(url);
         if (isVideo) {
-            return `<div class="embedded-video" style="margin: 10px 0;"><video src="${url}" controls style="max-width: 100%; max-height: 300px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.1);"></video></div><a href="${url}" target="_blank" style="color: var(--accent-color); text-decoration: underline; font-size: 11px;">[비디오 링크]</a>`;
+            return `<div class="media-embed-block embedded-video-wrapper"><div class="embedded-video"><video src="${url}" controls></video></div><a href="${url}" target="_blank" class="media-embed-link">[비디오 링크]</a></div>`;
         }
         
         // General link
         return `<a href="${url}" target="_blank" style="color: var(--accent-color); text-decoration: underline;">${url}</a>`;
     });
+
+    // Under white-space: pre-wrap, a single newline immediately adjacent to a block
+    // embed wrapper creates a redundant empty line; absorb at most one at each boundary.
+    return formatted
+        .replace(/\r?\n(<div class="media-embed-block )/g, '$1')
+        .replace(/(<\/div>)\r?\n/g, '$1');
+};
+
+window.syncPostBodyEmbedStates = function(root = document) {
+    if (!root || typeof root.querySelectorAll !== 'function') return;
+    root.querySelectorAll('.post-body').forEach(body => {
+        const hasEmbed = !!body.querySelector('.youtube-embed, .embedded-image, .embedded-video, .media-embed-block');
+        body.classList.toggle('has-embed', hasEmbed);
+    });
 };
 
 window.reinitPageContents = function() {
-    // Process server-rendered text contents
-    document.querySelectorAll('.post-text-content, .comment-text, .chat-msg-content, .notice-brief-content, .diary-post-content').forEach(el => {
+    // Process server-rendered text-only contents (do not match wrapper containers like .diary-post-content)
+    document.querySelectorAll('.post-text-content, .comment-text, .chat-msg-content, .notice-brief-content').forEach(el => {
         if (!el.dataset.formatted) {
             el.innerHTML = window.formatLinksAndEmbeds(el.innerHTML);
             el.dataset.formatted = 'true';
         }
     });
+
+    // Stack post bodies vertically when they contain media embeds so collapsed photos don't misalign text
+    window.syncPostBodyEmbedStates(document);
 
     // Format dates client-side to handle local timezone correctly
     document.querySelectorAll('.post-date, .comment-date').forEach(el => {
@@ -460,9 +477,10 @@ document.addEventListener('DOMContentLoaded', () => {
                         if (postHTML) {
                             container.insertAdjacentHTML('afterbegin', postHTML);
                             
-                            // Re-format timestamps for the newly prepended post
+                            // Re-format timestamps and sync embed layout for the newly prepended post
                             const newPostEl = document.getElementById(`post-${post.id}`);
                             if (newPostEl) {
+                                window.syncPostBodyEmbedStates(newPostEl);
                                 newPostEl.querySelectorAll('.post-date, .comment-date').forEach(el => {
                                     const timestamp = el.getAttribute('data-timestamp');
                                     if (timestamp) {
@@ -548,7 +566,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                         ${deleteFormHTML}
                                     </div>
                                     ${imageHTML}
-                                    <div class="comment-text" style="padding-left: 14px; color: var(--text-primary); font-size: 12px;">${window.formatLinksAndEmbeds(window.escapeHTML(comment.content))}</div>
+                                    <div class="comment-text" data-formatted="true" style="padding-left: 14px; color: var(--text-primary); font-size: 12px;">${window.formatLinksAndEmbeds(window.escapeHTML(comment.content))}</div>
                                 </div>
                             `;
 
@@ -576,7 +594,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                         </div>
                                     </div>
                                     ${imageHTML}
-                                    <div class="comment-text" style="color: var(--text-primary); font-size: 12.5px;">${window.formatLinksAndEmbeds(window.escapeHTML(comment.content))}</div>
+                                    <div class="comment-text" data-formatted="true" style="color: var(--text-primary); font-size: 12.5px;">${window.formatLinksAndEmbeds(window.escapeHTML(comment.content))}</div>
                                 </div>
                                 
                                 <div id="reply-form-${comment.id}" class="reply-form-container" style="display: none; margin-left: 20px; margin-top: 6px; margin-bottom: 10px;">

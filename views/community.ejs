@@ -61,9 +61,10 @@
       }
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
+    function initCommunityWriteForm() {
       const form = document.querySelector('.post-form');
-      if (!form) return;
+      if (!form || form.dataset.bound) return;
+      form.dataset.bound = 'true';
 
       const fileInput = document.getElementById('image');
       const previewContainer = document.getElementById('filePreviewContainer');
@@ -322,7 +323,13 @@
           textInputs.forEach(input => input.readOnly = false);
         }
       });
-    });
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initCommunityWriteForm);
+    } else {
+      initCommunityWriteForm();
+    }
   </script>
 
   <!-- Filter notification if active -->
@@ -444,9 +451,7 @@
                   </a>
                 </div>
               <% } %>
-              <div class="post-text-content">
-                <%= post.content %>
-              </div>
+              <div class="post-text-content"><%= post.content %></div>
             </div>
  
             <!-- Comments Section -->
@@ -567,9 +572,7 @@
           ${titleHTML}
           <div class="post-body ${hasMultipleClass}">
             ${imagesHTML}
-            <div class="post-text-content">
-              ${window.formatLinksAndEmbeds(window.escapeHTML(post.content))}
-            </div>
+            <div class="post-text-content" data-formatted="true">${window.formatLinksAndEmbeds(window.escapeHTML(post.content))}</div>
           </div>
           <div class="comments-section styled-containers-layer-2 aero-borders" style="margin-top: 15px;">
             <div class="comments-list">
