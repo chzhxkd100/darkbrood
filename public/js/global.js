@@ -1368,9 +1368,9 @@ window.toggleReplyForm = function(id) {
                     <td style="padding: 10px 8px; font-size: 12px; color: #888; white-space: nowrap;">${dateStr}</td>
                     <td class="bgm-vote-td" style="padding: 10px 8px; text-align: center;" onclick="event.stopPropagation()">
                         <div class="bgm-vote-controls">
-                            <button type="button" class="bgm-vote-btn upvote ${userVoteVal === 1 ? 'active' : ''}" aria-pressed="${userVoteVal === 1 ? 'true' : 'false'}" title="추천" onclick="window.voteBgmTrack('${newTrack.id}', 1, event)">👍</button>
+                            <button type="button" class="bgm-vote-btn upvote ${userVoteVal === 1 ? 'active' : ''}" aria-pressed="${userVoteVal === 1 ? 'true' : 'false'}" title="+1" onclick="window.voteBgmTrack('${newTrack.id}', 1, event)">👍</button>
                             <span class="bgm-score-value ${scoreClass}">${scoreText}</span>
-                            <button type="button" class="bgm-vote-btn downvote ${userVoteVal === -1 ? 'active' : ''}" aria-pressed="${userVoteVal === -1 ? 'true' : 'false'}" title="비추천 (삭제 투표)" onclick="window.voteBgmTrack('${newTrack.id}', -1, event)">👎</button>
+                            <button type="button" class="bgm-vote-btn downvote ${userVoteVal === -1 ? 'active' : ''}" aria-pressed="${userVoteVal === -1 ? 'true' : 'false'}" title="-1" onclick="window.voteBgmTrack('${newTrack.id}', -1, event)">👎</button>
                         </div>
                     </td>
                     ${adminCol}

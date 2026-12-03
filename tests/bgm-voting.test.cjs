@@ -88,6 +88,8 @@ test('playlist.ejs renders 점수 header and upvote/downvote score controls', ()
     assert.ok(html.includes('<span class="bgm-score-value neutral">0</span>'));
     assert.ok(html.includes('bgm-vote-btn upvote active'));
     assert.ok(html.includes('bgm-vote-btn downvote active'));
+    assert.ok(html.includes('title="+1"'));
+    assert.ok(html.includes('title="-1"'));
     assert.ok(html.includes("window.voteBgmTrack('t1', 1, event)"));
     assert.ok(html.includes("window.voteBgmTrack('t2', -1, event)"));
 });
