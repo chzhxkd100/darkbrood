@@ -56,7 +56,7 @@
               <th style="padding: 10px 8px; white-space: nowrap;">아티스트</th>
               <th style="padding: 10px 8px; white-space: nowrap;">등록자</th>
               <th style="padding: 10px 8px; white-space: nowrap;">등록일</th>
-              <th style="padding: 10px 8px; width: 96px; text-align: center; white-space: nowrap;">점수</th>
+              <th style="padding: 10px 8px; width: 108px; text-align: center; white-space: nowrap;">점수</th>
               <% if (isAdmin) { %>
                 <th style="padding: 10px 8px; width: 52px; text-align: center; white-space: nowrap;">삭제</th>
               <% } %>
@@ -65,8 +65,8 @@
           <tbody id="playlistTableBody">
             <% if (tracks && tracks.length > 0) { %>
               <% tracks.forEach((track) => { %>
-                <% const scoreVal = Number(track.score) || 0; %>
-                <% const scoreClass = scoreVal > 0 ? 'positive' : (scoreVal < 0 ? 'negative' : 'neutral'); %>
+                <% const upCount = Number(track.upvotes) || 0; %>
+                <% const downCount = Number(track.downvotes) || 0; %>
                 <% const userVoteVal = Number(track.userVote) || 0; %>
                 <tr class="playlist-row" data-id="<%= track.id %>" onclick="window.playBgmTrackById('<%= track.id %>')">
                   <td style="padding: 10px 8px; text-align: center;">
@@ -82,9 +82,8 @@
                   </td>
                   <td class="bgm-vote-td" style="padding: 10px 8px; text-align: center;" onclick="event.stopPropagation()">
                     <div class="bgm-vote-controls">
-                      <button type="button" class="bgm-vote-btn upvote <%= userVoteVal === 1 ? 'active' : '' %>" aria-pressed="<%= userVoteVal === 1 ? 'true' : 'false' %>" title="+1" onclick="window.voteBgmTrack('<%= track.id %>', 1, event)">👍</button>
-                      <span class="bgm-score-value <%= scoreClass %>"><%= formatTrackScore(scoreVal) %></span>
-                      <button type="button" class="bgm-vote-btn downvote <%= userVoteVal === -1 ? 'active' : '' %>" aria-pressed="<%= userVoteVal === -1 ? 'true' : 'false' %>" title="-1" onclick="window.voteBgmTrack('<%= track.id %>', -1, event)">👎</button>
+                      <button type="button" class="bgm-vote-btn upvote <%= userVoteVal === 1 ? 'active' : '' %>" aria-pressed="<%= userVoteVal === 1 ? 'true' : 'false' %>" title="+1" onclick="window.voteBgmTrack('<%= track.id %>', 1, event)"><span class="bgm-vote-icon">👍</span><span class="bgm-vote-count upvote-count <%= upCount > 0 ? 'has-votes' : '' %>"><%= upCount %></span></button>
+                      <button type="button" class="bgm-vote-btn downvote <%= userVoteVal === -1 ? 'active' : '' %>" aria-pressed="<%= userVoteVal === -1 ? 'true' : 'false' %>" title="-1" onclick="window.voteBgmTrack('<%= track.id %>', -1, event)"><span class="bgm-vote-icon">👎</span><span class="bgm-vote-count downvote-count <%= downCount > 0 ? 'has-votes' : '' %>"><%= downCount %></span></button>
                     </div>
                   </td>
                   <% if (isAdmin) { %>

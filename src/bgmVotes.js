@@ -26,12 +26,15 @@ function sanitizeVotesMap(rawVotes) {
 
 function getTrackVoteSummary(trackData, voterKey) {
     const votes = sanitizeVotesMap(trackData && trackData.votes);
-    let score = 0;
+    let upvotes = 0;
+    let downvotes = 0;
     for (const val of Object.values(votes)) {
-        score += val;
+        if (val === 1) upvotes += 1;
+        else if (val === -1) downvotes += 1;
     }
+    const score = upvotes - downvotes;
     const userVote = (voterKey && (votes[voterKey] === 1 || votes[voterKey] === -1)) ? votes[voterKey] : 0;
-    return { score, userVote };
+    return { upvotes, downvotes, score, userVote };
 }
 
 function applyTrackVote(rawVotes, voterKey, requestedVote) {
@@ -45,8 +48,8 @@ function applyTrackVote(rawVotes, voterKey, requestedVote) {
     } else {
         votes[voterKey] = numericVote;
     }
-    const { score, userVote } = getTrackVoteSummary({ votes }, voterKey);
-    return { votes, score, userVote };
+    const { upvotes, downvotes, score, userVote } = getTrackVoteSummary({ votes }, voterKey);
+    return { votes, upvotes, downvotes, score, userVote };
 }
 
 function formatTrackScore(score) {

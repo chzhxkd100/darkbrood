@@ -1340,9 +1340,8 @@ window.toggleReplyForm = function(id) {
                 const safeArtist = rawArtist ? window.escapeHTML(rawArtist) : '-';
                 const safeUploader = window.escapeHTML(newTrack.uploaderName);
 
-                const scoreVal = Number(newTrack.score) || 0;
-                const scoreText = scoreVal > 0 ? `+${scoreVal}` : `${scoreVal}`;
-                const scoreClass = scoreVal > 0 ? 'positive' : (scoreVal < 0 ? 'negative' : 'neutral');
+                const upCount = Number(newTrack.upvotes) || 0;
+                const downCount = Number(newTrack.downvotes) || 0;
                 const userVoteVal = Number(newTrack.userVote) || 0;
 
                 let adminCol = '';
@@ -1368,9 +1367,8 @@ window.toggleReplyForm = function(id) {
                     <td style="padding: 10px 8px; font-size: 12px; color: #888; white-space: nowrap;">${dateStr}</td>
                     <td class="bgm-vote-td" style="padding: 10px 8px; text-align: center;" onclick="event.stopPropagation()">
                         <div class="bgm-vote-controls">
-                            <button type="button" class="bgm-vote-btn upvote ${userVoteVal === 1 ? 'active' : ''}" aria-pressed="${userVoteVal === 1 ? 'true' : 'false'}" title="+1" onclick="window.voteBgmTrack('${newTrack.id}', 1, event)">👍</button>
-                            <span class="bgm-score-value ${scoreClass}">${scoreText}</span>
-                            <button type="button" class="bgm-vote-btn downvote ${userVoteVal === -1 ? 'active' : ''}" aria-pressed="${userVoteVal === -1 ? 'true' : 'false'}" title="-1" onclick="window.voteBgmTrack('${newTrack.id}', -1, event)">👎</button>
+                            <button type="button" class="bgm-vote-btn upvote ${userVoteVal === 1 ? 'active' : ''}" aria-pressed="${userVoteVal === 1 ? 'true' : 'false'}" title="+1" onclick="window.voteBgmTrack('${newTrack.id}', 1, event)"><span class="bgm-vote-icon">👍</span><span class="bgm-vote-count upvote-count ${upCount > 0 ? 'has-votes' : ''}">${upCount}</span></button>
+                            <button type="button" class="bgm-vote-btn downvote ${userVoteVal === -1 ? 'active' : ''}" aria-pressed="${userVoteVal === -1 ? 'true' : 'false'}" title="-1" onclick="window.voteBgmTrack('${newTrack.id}', -1, event)"><span class="bgm-vote-icon">👎</span><span class="bgm-vote-count downvote-count ${downCount > 0 ? 'has-votes' : ''}">${downCount}</span></button>
                         </div>
                     </td>
                     ${adminCol}
@@ -1415,24 +1413,32 @@ window.toggleReplyForm = function(id) {
                 return;
             }
 
+            const upCount = Number(data.upvotes) || 0;
+            const downCount = Number(data.downvotes) || 0;
             const scoreVal = Number(data.score) || 0;
             const userVoteVal = Number(data.userVote) || 0;
 
             const track = tracks.find(t => t.id === id);
             if (track) {
+                track.upvotes = upCount;
+                track.downvotes = downCount;
                 track.score = scoreVal;
                 track.userVote = userVoteVal;
             }
 
             if (row) {
-                const scoreEl = row.querySelector('.bgm-score-value');
                 const upBtn = row.querySelector('.bgm-vote-btn.upvote');
                 const downBtn = row.querySelector('.bgm-vote-btn.downvote');
+                const upCountEl = row.querySelector('.upvote-count');
+                const downCountEl = row.querySelector('.downvote-count');
 
-                if (scoreEl) {
-                    scoreEl.textContent = scoreVal > 0 ? `+${scoreVal}` : `${scoreVal}`;
-                    scoreEl.classList.remove('positive', 'negative', 'neutral');
-                    scoreEl.classList.add(scoreVal > 0 ? 'positive' : (scoreVal < 0 ? 'negative' : 'neutral'));
+                if (upCountEl) {
+                    upCountEl.textContent = `${upCount}`;
+                    upCountEl.classList.toggle('has-votes', upCount > 0);
+                }
+                if (downCountEl) {
+                    downCountEl.textContent = `${downCount}`;
+                    downCountEl.classList.toggle('has-votes', downCount > 0);
                 }
                 if (upBtn) {
                     upBtn.classList.toggle('active', userVoteVal === 1);

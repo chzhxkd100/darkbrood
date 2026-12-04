@@ -618,13 +618,15 @@ app.get('/playlist', async (req, res) => {
             const fixedOriginal = decodeMulterFilename(data.originalName || '');
             const rawArtist = (data.artist || '').trim();
             const cleanArtist = (rawArtist === '익명') ? '' : rawArtist;
-            const { score, userVote } = getTrackVoteSummary(data, voterKey);
+            const { upvotes, downvotes, score, userVote } = getTrackVoteSummary(data, voterKey);
             return {
                 id: doc.id,
                 ...data,
                 title: fixedTitle,
                 originalName: fixedOriginal,
                 artist: cleanArtist,
+                upvotes,
+                downvotes,
                 score,
                 userVote
             };
@@ -974,7 +976,7 @@ app.get('/api/bgm/playlist', async (req, res) => {
             const fixedOriginal = decodeMulterFilename(rawOriginal);
             const rawArtist = (data.artist || '').trim();
             const cleanArtist = (rawArtist === '익명') ? '' : rawArtist;
-            const { score, userVote } = getTrackVoteSummary(data, voterKey);
+            const { upvotes, downvotes, score, userVote } = getTrackVoteSummary(data, voterKey);
 
             // Self-healing: if title in database was corrupted by Multer latin1 encoding or artist was '익명', auto-update in background
             const updates = {};
@@ -994,6 +996,8 @@ app.get('/api/bgm/playlist', async (req, res) => {
                 fileSize: data.fileSize || 0,
                 uploaderName: data.uploaderName || '익명',
                 createdAt: data.createdAt || 0,
+                upvotes,
+                downvotes,
                 score,
                 userVote
             };
@@ -1059,6 +1063,8 @@ app.post('/api/bgm/upload', (req, res, next) => {
                 uploaderId,
                 uploaderIp,
                 votes: {},
+                upvotes: 0,
+                downvotes: 0,
                 score: 0,
                 createdAt: now + i
             };
@@ -1100,13 +1106,15 @@ app.post('/api/bgm/vote/:id', async (req, res) => {
 
         const voterKey = getVoterKey(req.session);
         const trackData = snap.data() || {};
-        const { votes, score, userVote } = applyTrackVote(trackData.votes, voterKey, requestedVote);
+        const { votes, upvotes, downvotes, score, userVote } = applyTrackVote(trackData.votes, voterKey, requestedVote);
 
-        await docRef.update({ votes, score });
+        await docRef.update({ votes, upvotes, downvotes, score });
 
         res.json({
             success: true,
             trackId,
+            upvotes,
+            downvotes,
             score,
             userVote
         });
